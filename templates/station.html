@@ -115,7 +115,7 @@ const dur = s => s == null ? "" : (s < 90 ? `${s} s` : `${Math.floor(s / 60)} mi
 const clock = t => t ? new Date(t * 1000).toLocaleTimeString("de-DE") : "";
 const FIELDS = [
   ["client_id", "Kunden-Nr.", ""], ["client_name", "Kundenname", ""],
-  ["sim_vendor_id", "SIM-Anbieter (ID)", ""], ["iccid", "ICCID", ""],
+  ["sim_vendor_id", "SIM-Anbieter", ""], ["iccid", "ICCID", ""],
   ["name", "Gateway-Name (leer = automatisch)", "wide"],
 ];
 let openJob = null;
@@ -142,8 +142,21 @@ function prefill(p, gw, known) {
   } : {new: !!eui};
 }
 
+let VENDORS = [];   // [{id, name}] from /api/sim/vendors
+fetch("/api/sim/vendors").then(r => r.json()).then(j => { VENDORS = (j.data && j.data.vendors) || []; }).catch(() => {});
+
 function input(p, key, label, cls) {
   const v = (formState[p] || {})[key] || "";
+  if (key === "sim_vendor_id") {
+    // pick from the list: the database needs the vendor's number, not its name. Default: WhereverSIM
+    if (!v) { const d = VENDORS.find(x => /wherever/i.test(x.name)); if (d) return input(p, key, label, cls, (formState[p] ||= {})[key] = String(d.id)); }
+    const opts = VENDORS.map(x => `<option value="${x.id}" ${String(x.id) === v ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+    const unknown = v && !VENDORS.some(x => String(x.id) === v) ? `<option value="${esc(v)}" selected>unbekannt: ${esc(v)}</option>` : "";
+    return `<div class="${cls}"><label>${label}</label>
+      <select class="form-select form-select-sm" data-port="${p}"
+        onchange="(formState[${p}] ||= {})['${key}'] = this.value">
+        <option value="">${VENDORS.length ? "– wählen –" : "Liste lädt …"}</option>${unknown}${opts}</select></div>`;
+  }
   return `<div class="${cls}"><label>${label}</label>
     <input class="form-control form-control-sm" value="${esc(v)}" data-port="${p}"
       oninput="(formState[${p}] ||= {})['${key}'] = this.value"></div>`;

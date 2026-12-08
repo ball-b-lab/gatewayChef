@@ -193,6 +193,14 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(calls[:2], [("factory", "ours"), ("login", "ours")])
         self.assertEqual(p.password, "ours")
 
+    def test_vendor_name_instead_of_number_stops_before_db(self):
+        inv = MemInventory({VPN: _row()})
+        gw = Gateway(serial_number="SN1", sim_iccid="8949", sim_vendor_id="WhereverSIM", client_id="10999")
+        results = _pipeline(inv, [], _configured_state()).run(gw, apply=True, allocate_new=True)
+        self.assertIn(FAIL, [r.status for r in results])
+        self.assertEqual(inv.deployed, [])
+        self.assertTrue(any("Anbieter-Nummer" in str(c) for r in results for c in r.checks))
+
     def test_new_gateway_apply_then_rerun_is_noop(self):
         inv = MemInventory({VPN: _row()})
         ws, ms = MemRegistry("webservice"), MemRegistry("milesight")
