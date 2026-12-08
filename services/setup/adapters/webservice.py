@@ -45,6 +45,25 @@ class Ws1Webservice(Registry):
     def required_fields(self):
         return ["eui", "name", "serial_number", "sim_iccid", "sim_id", "client_id"]
 
+    def search_clients(self, query):
+        """Customers matching query -> [{"id", "name"}] (webservice client id, as the old tool uses it)."""
+        if not self.auth:
+            raise SetupError("Webservice-Zugang fehlt")
+        try:
+            resp = self.http.get(f"{self.base}/api/v2/clientsearch", params={"query": query},
+                                 auth=self.auth, timeout=self.timeout)
+        except requests.RequestException as exc:
+            raise SetupError(f"Webservice nicht erreichbar: {exc}") from exc
+        if resp.status_code >= 400:
+            raise SetupError(f"Kundensuche HTTP {resp.status_code}")
+        out = []
+        for item in _as_list(_json(resp, "Kundensuche")):
+            cid = item.get("clientId") or item.get("id") or item.get("client_id")
+            name = item.get("name") or item.get("clientName") or item.get("customerName") or item.get("title")
+            if cid:
+                out.append({"id": str(cid), "name": name or str(cid)})
+        return out
+
     def check_login(self):
         """-> (ok, detail). Read-only request: 401/403 = wrong login."""
         if not self.auth:

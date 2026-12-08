@@ -87,3 +87,12 @@ class WebserviceLoginTest(unittest.TestCase):
         self.assertFalse(self._ws(exc=requests.ConnectionError()).check_login()[0])
         from services.setup.adapters.webservice import Ws1Webservice
         self.assertFalse(Ws1Webservice("https://ws", "", "").check_login()[0])
+
+
+class ClientSearchTest(unittest.TestCase):
+    def test_search_maps_ids(self):
+        from services.setup.adapters.webservice import Ws1Webservice
+        http = mock.Mock()
+        http.get.return_value = mock.Mock(status_code=200, json=lambda: [{"clientId": 4711, "name": "Gemeinde Eutingen im Gäu"}, {"x": 1}])
+        hits = Ws1Webservice("https://ws", "u", "p", session=http).search_clients("Eutingen")
+        self.assertEqual(hits, [{"id": "4711", "name": "Gemeinde Eutingen im Gäu"}])

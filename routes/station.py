@@ -62,6 +62,22 @@ def station_credentials_save():
     return ok(creds.status())
 
 
+@bp.route("/api/station/clients", methods=["GET"])
+def station_client_search():
+    from services.setup.factory import build_webservice
+    from services.setup.model import SetupError
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 3:
+        return error("mindestens 3 Zeichen", 400)
+    ws = build_webservice()
+    if not hasattr(ws, "search_clients"):
+        return error("Kundensuche nur fuer webservice(ws1)", 400)
+    try:
+        return ok(ws.search_clients(q))
+    except SetupError as exc:
+        return error(str(exc), 502)
+
+
 @bp.route("/api/station/credentials/test", methods=["POST"])
 def station_credentials_test():
     from services.setup.factory import build_webservice
