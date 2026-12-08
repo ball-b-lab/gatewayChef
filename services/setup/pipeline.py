@@ -73,8 +73,12 @@ class Pipeline:
         r = StepResult("Vorpruefung", OK)
         for reg in self.registries:
             missing = reg.missing_config()
-            r.checks.append((f"{reg.name} konfiguriert", True if not missing else None,
-                             "ok" if not missing else "fehlt: " + ", ".join(missing) + " (Schritt wird uebersprungen)"))
+            required = getattr(reg, "required", False)
+            r.checks.append((f"{reg.name} konfiguriert", True if not missing else (False if required else None),
+                             "ok" if not missing else "fehlt: " + ", ".join(missing)
+                             + (" (Pflicht: in /etc/gatewaychef/env eintragen)" if required else " (Schritt wird uebersprungen)")))
+            if missing and required and apply:
+                r.status = FAIL
             if not missing and hasattr(reg, "check_login"):
                 ok_login, why = reg.check_login()
                 r.checks.append((f"{reg.name} Anmeldung", ok_login, why + ("" if ok_login else
@@ -427,7 +431,10 @@ class Pipeline:
         r = StepResult(f"Register: {reg.name}", OK)
         missing = reg.missing_config()
         if missing:
-            r.status, r.detail = SKIPPED, "nicht konfiguriert: " + ", ".join(missing)
+            if getattr(reg, "required", False):   # LNS: without it the gateway never shows up as online
+                r.status, r.detail = FAIL, "Pflicht, aber nicht konfiguriert: " + ", ".join(missing)
+            else:
+                r.status, r.detail = SKIPPED, "nicht konfiguriert: " + ", ".join(missing)
             return r
         found = reg.find(gw)
         if found:

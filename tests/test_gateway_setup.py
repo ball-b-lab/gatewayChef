@@ -193,6 +193,16 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(calls[:2], [("factory", "ours"), ("login", "ours")])
         self.assertEqual(p.password, "ours")
 
+    def test_required_lns_without_config_stops(self):
+        inv = MemInventory({VPN: _row()})
+        lns = MemRegistry("chirpstack")
+        lns.required = True
+        lns.missing_config = lambda: ["CHIRPSTACK_API_TOKEN"]
+        gw = Gateway(serial_number="SN1", sim_iccid="8949", sim_vendor_id="1", client_id="10999")
+        results = _pipeline(inv, [lns], _configured_state()).run(gw, apply=True, allocate_new=True)
+        self.assertEqual(results[0].status if results[0].step == "Vorpruefung" else _status(results)["Vorpruefung"], FAIL)
+        self.assertEqual(inv.deployed, [])
+
     def test_vendor_name_instead_of_number_stops_before_db(self):
         inv = MemInventory({VPN: _row()})
         gw = Gateway(serial_number="SN1", sim_iccid="8949", sim_vendor_id="WhereverSIM", client_id="10999")

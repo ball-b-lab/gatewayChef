@@ -6,7 +6,7 @@ which implementation is used:
                                   i.e. no DB credentials on the operator laptop)
   WEBSERVICE_BACKEND  ws1 (default) | ws2 | off
   MILESIGHT_ENABLED   false (default) | true
-  CHIRPSTACK_ENABLED  true (default) | false - Gateway im LNS (ChirpStack) anlegen
+  ChirpStack (LNS) wird immer angelegt; ohne CHIRPSTACK_URL/_API_TOKEN/_TENANT_ID bricht die Einrichtung ab
 """
 import os
 
@@ -49,7 +49,7 @@ def build_registries():
         regs.append(MilesightPlatform(os.getenv("MILESIGHT_URL", "https://eu-openapi.milesight.com"),
                                       os.getenv("MILESIGHT_CLIENT_ID", ""), os.getenv("MILESIGHT_CLIENT_SECRET", ""),
                                       os.getenv("MILESIGHT_TOKEN_URL", "")))
-    if _flag("CHIRPSTACK_ENABLED", True):
+    if True:   # ChirpStack (LNS) is mandatory; CHIRPSTACK_ENABLED is no longer read
         regs.append(ChirpStackLns(os.getenv("CHIRPSTACK_URL", ""), os.getenv("CHIRPSTACK_API_TOKEN", ""),
                                   os.getenv("CHIRPSTACK_TENANT_ID", ""),
                                   int(os.getenv("CHIRPSTACK_STATS_INTERVAL_SECS", "30"))))

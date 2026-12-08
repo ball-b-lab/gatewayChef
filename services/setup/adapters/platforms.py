@@ -67,6 +67,7 @@ class MilesightPlatform(Registry):
 
 class ChirpStackLns(Registry):
     name = "chirpstack"
+    required = True   # every gateway must be in the LNS
 
     def __init__(self, base_url, token, tenant_id, stats_interval=30, timeout=10, session=None):
         self.base = (base_url or "").rstrip("/")
