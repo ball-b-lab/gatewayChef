@@ -116,7 +116,7 @@ const clock = t => t ? new Date(t * 1000).toLocaleTimeString("de-DE") : "";
 const FIELDS = [
   ["client_id", "Kunden-Nr.", ""], ["client_name", "Kundenname", ""],
   ["sim_vendor_id", "SIM-Anbieter", ""], ["iccid", "ICCID", ""],
-  ["name", "Gateway-Name (leer = automatisch)", "wide"],
+  ["name", "Gateway-Name – leer lassen (wird aus Kunde erzeugt)", "wide"],
 ];
 let openJob = null;
 const formState = {};   // per port: values typed or prefilled, kept across refreshes
@@ -129,6 +129,22 @@ function colorLog(lines) {
   }).join("\n");
 }
 
+// form inputs per gateway (EUI) in this browser, so a reload or an update does not lose them
+const FORM_KEY = eui => "gc-station-form:" + eui;
+function loadForm(eui) {
+  if (!eui || eui === "?") return {};
+  try { return JSON.parse(localStorage.getItem(FORM_KEY(eui)) || "{}"); } catch (e) { return {}; }
+}
+function setField(p, key, value) {
+  const st = (formState[p] ||= {});
+  st[key] = value;
+  if (!st._eui || st._eui === "?") return;
+  try {
+    const keep = {}; ["client_id", "client_name", "sim_vendor_id", "iccid", "name", "new"].forEach(k => { if (k in st) keep[k] = st[k]; });
+    localStorage.setItem(FORM_KEY(st._eui), JSON.stringify(keep));
+  } catch (e) { /* private window: only kept until reload */ }
+}
+
 function prefill(p, gw, known) {
   // New gateway on the port -> reset the form and take what the database knows.
   const eui = gw.host ? (gw.eui || "?") : null;
@@ -138,8 +154,13 @@ function prefill(p, gw, known) {
   formState[p] = rec ? {
     client_id: rec.client_id || "", client_name: rec.client_name || "",
     sim_vendor_id: rec.sim_vendor_id != null ? String(rec.sim_vendor_id) : "", iccid: rec.iccid || "",
-    name: rec.name || "", vpn_ip: rec.vpn_ip || "", new: false,
+    // only a name in our pattern is worth keeping; otherwise leave it empty = generated
+    name: rec.client_id ? (rec.name || "") : "", vpn_ip: rec.vpn_ip || "", new: false,
   } : {new: !!eui};
+  // what was typed for this gateway before (survives reload and updates)
+  formState[p]._eui = eui;
+  const saved = loadForm(eui);
+  Object.entries(saved).forEach(([k, v]) => { if (v !== "" && v != null) formState[p][k] = v; });
 }
 
 let VENDORS = [];   // [{id, name}] from /api/sim/vendors
@@ -154,12 +175,12 @@ function input(p, key, label, cls) {
     const unknown = v && !VENDORS.some(x => String(x.id) === v) ? `<option value="${esc(v)}" selected>unbekannt: ${esc(v)}</option>` : "";
     return `<div class="${cls}"><label>${label}</label>
       <select class="form-select form-select-sm" data-port="${p}"
-        onchange="(formState[${p}] ||= {})['${key}'] = this.value">
+        onchange="setField(${p}, '${key}', this.value)">
         <option value="">${VENDORS.length ? "– wählen –" : "Liste lädt …"}</option>${unknown}${opts}</select></div>`;
   }
   return `<div class="${cls}"><label>${label}</label>
     <input class="form-control form-control-sm" value="${esc(v)}" data-port="${p}"
-      oninput="(formState[${p}] ||= {})['${key}'] = this.value"></div>`;
+      oninput="setField(${p}, '${key}', this.value)"></div>`;
 }
 
 function facts(gw, known) {
