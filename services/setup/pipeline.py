@@ -194,6 +194,10 @@ class Pipeline:
         gw.sim_iccid = gw.sim_iccid or record.get("sim_iccid")
         gw.sim_id = gw.sim_id or record.get("sim_id")
         gw.sim_vendor_id = gw.sim_vendor_id or record.get("sim_vendor_id")
+        if gw.sim_vendor_id not in (None, "") and not str(gw.sim_vendor_id).strip().isdigit():
+            r.checks.append(("SIM-Anbieter", False, f"'{gw.sim_vendor_id}' ist keine Anbieter-Nummer: in der Liste auswaehlen"))
+            r.status = FAIL
+            return r
         gw.wifi_ssid = derive_wifi_ssid(gw.vpn_ip)
         gw.lns_address = self._lns_address()
 
