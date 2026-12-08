@@ -398,3 +398,31 @@ class WebserviceAdapterTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreflightBootTest(unittest.TestCase):
+    def test_waits_while_gateway_still_boots(self):
+        from services.setup import pipeline as pl
+        calls = {"n": 0}
+        real = pl.checks.device_info
+
+        def flaky(host, http=None):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise RuntimeError("502 Server Error: Bad Gateway")
+            return real(host, http=http)
+        inv = MemInventory({VPN: _row()})
+        with mock.patch.object(pl.checks, "device_info", side_effect=flaky), \
+                mock.patch.object(pl.gateway_lan, "web_answers", return_value=False):
+            results = _pipeline(inv, []).run(Gateway(), apply=False)
+        self.assertNotEqual(_status(results).get("Vorpruefung"), FAIL)
+        self.assertGreaterEqual(calls["n"], 3)
+
+
+class NamePrefixTest(unittest.TestCase):
+    def test_vpn_suffix_is_put_in_front(self):
+        inv = MemInventory({VPN: _row()})
+        gw = Gateway(serial_number="SN1", sim_iccid="8949", sim_vendor_id="1", client_id="285", name="285 - Stadt Filderstadt")
+        _pipeline(inv, [], _configured_state()).run(gw, apply=False, allocate_new=True)
+        suffix = ".".join(gw.vpn_ip.split(".")[-2:])
+        self.assertEqual(gw.name, f"{suffix} 285 - Stadt Filderstadt")

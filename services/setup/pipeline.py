@@ -13,6 +13,7 @@ Gateway setup pipeline: one gateway on the bench -> fully provisioned.
 Every step is idempotent: re-running on a finished gateway changes nothing
 and reports ok. Without apply=True nothing is written anywhere.
 """
+import re
 import os
 
 from services import gateway_config as gc
@@ -25,6 +26,7 @@ from utils.helpers import derive_wifi_ssid
 
 
 class Pipeline:
+    START_RETRIES = 12   # preflight: up to ~3 min for a gateway that is still booting (firmware update)
     def __init__(self, host, profile_name, inventory, registries, gateway_client=None, gateway_user="admin",
                  gateway_password="", wifi_key="", vpn_server_public_key="", vpn_proxy_url="", vpn_proxy_token="",
                  vpn_wait_secs=90, http=None, sleep=None, driveby_wait_secs=None, on_step=None):
@@ -90,12 +92,25 @@ class Pipeline:
             r.checks.append((f"{self.inventory.name} erreichbar", True, "ok"))
         except SetupError as exc:
             r.checks.append((f"{self.inventory.name} erreichbar", False, str(exc)))
-        try:
-            info = checks.device_info(self.host, http=self.http)
+        info, exc, web = None, None, False
+        for attempt in range(self.START_RETRIES):
+            try:
+                info, exc = checks.device_info(self.host, http=self.http), None
+                break
+            except Exception as e:  # noqa: BLE001
+                exc = e
+            web = gateway_lan.web_answers(self.host, http=self.http)
+            if web and "502" not in str(exc) and "503" not in str(exc):
+                break   # web UI up, our flow just not installed yet
+            # right after a firmware reboot nginx/Node-RED answer 502/503 or nothing for a while
+            if attempt < self.START_RETRIES - 1:
+                self.say(f"Gateway startet noch ({str(exc)[:40]}) ... warte 15 s ({attempt + 1}/{self.START_RETRIES})")
+                self.sleep(15)
+        if exc is None:
             r.checks.append(("Gateway erreichbar (LAN)", True, self.host))
             self.flow_missing = False
-        except Exception as exc:  # noqa: BLE001
-            if not gateway_lan.web_answers(self.host, http=self.http):
+        else:
+            if not web:
                 r.checks.append(("Gateway erreichbar (LAN)", False, str(exc)[:120]))
                 r.status = FAIL
                 return r, None
@@ -236,6 +251,8 @@ class Pipeline:
         if not gw.name or gw.name == suffix:   # bare "1.162" from an earlier run without customer: rename too
             client = " - ".join(p for p in (gw.client_id, gw.client_name) if p) or "LAGER GW"
             gw.name = f"{suffix} {client}"
+        elif not re.match(r"^\d+\.\d+ ", gw.name):   # our pattern always starts with the VPN suffix
+            gw.name = f"{suffix} {gw.name}"
         r.checks.append(("Seriennummer", bool(gw.serial_number), gw.serial_number or "fehlt (--serial)"))
         r.checks.append(("SIM ICCID", bool(gw.sim_iccid), gw.sim_iccid or "fehlt (--iccid)"))
         r.checks.append(("Name", bool(gw.name), gw.name))
