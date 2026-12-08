@@ -68,3 +68,22 @@ class StationWlanModeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WebserviceLoginTest(unittest.TestCase):
+    def _ws(self, code=None, exc=None):
+        from services.setup.adapters.webservice import Ws1Webservice
+        http = mock.Mock()
+        http.get.side_effect = exc
+        http.get.return_value = mock.Mock(status_code=code)
+        return Ws1Webservice("https://ws", "nina", "pw", session=http)
+
+    def test_login_results(self):
+        self.assertTrue(self._ws(404).check_login()[0])
+        self.assertTrue(self._ws(200).check_login()[0])
+        ok, why = self._ws(401).check_login()
+        self.assertFalse(ok)
+        self.assertIn("abgelehnt", why)
+        self.assertFalse(self._ws(exc=requests.ConnectionError()).check_login()[0])
+        from services.setup.adapters.webservice import Ws1Webservice
+        self.assertFalse(Ws1Webservice("https://ws", "", "").check_login()[0])

@@ -45,6 +45,21 @@ class Ws1Webservice(Registry):
     def required_fields(self):
         return ["eui", "name", "serial_number", "sim_iccid", "sim_id", "client_id"]
 
+    def check_login(self):
+        """-> (ok, detail). Read-only request: 401/403 = wrong login."""
+        if not self.auth:
+            return False, "kein Zugang eingetragen"
+        try:
+            resp = self.http.get(f"{self.base}/api/v2/gateway", params={"gatewayEui": "0000000000000000"},
+                                 auth=self.auth, timeout=self.timeout)
+        except requests.RequestException as exc:
+            return False, f"Webservice nicht erreichbar ({type(exc).__name__})"
+        if resp.status_code in (401, 403):
+            return False, "Zugang abgelehnt (Benutzer/Passwort falsch)"
+        if resp.status_code >= 500:
+            return False, f"Webservice-Fehler HTTP {resp.status_code}"
+        return True, f"Anmeldung ok ({self.auth[0]})"
+
     def find(self, gw):
         eui = normalize_eui(gw.eui).lower()
         try:

@@ -10,7 +10,7 @@ _FIELDS = ("vpn_ip", "private_key", "eui", "serial_number", "gateway_name",
 
 _SELECT = """
     SELECT gi.vpn_ip, gi.private_key, gi.eui, gi.serial_number, gi.gateway_name,
-           sc.iccid, sc.sim_id, sc.vendor_id, gi.status_overall, gi.wifi_ssid
+           sc.iccid, COALESCE(sc.sim_id, gi.sim_card_id::text), sc.vendor_id, gi.status_overall, gi.wifi_ssid
     FROM gateway_inventory gi
     LEFT JOIN sim_cards sc ON sc.id = gi.sim_card_id
     WHERE {where}
