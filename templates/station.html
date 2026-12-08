@@ -171,6 +171,7 @@ function standardName(p) {
   const st = formState[p] || {}, vpn = st.vpn_ip || "";
   const suffix = vpn.split(".").slice(2).join(".");
   if (!st.client_id || !st.client_name) { alert("Erst Kunden-Nr. und Kundenname eintragen."); return; }
+  // no VPN IP yet (new gateway): the setup puts the VPN suffix in front itself
   setField(p, "name", `${suffix ? suffix + " " : ""}${st.client_id} - ${st.client_name}`);
   if (document.activeElement) document.activeElement.blur();   // re-render skips a focused card
   refresh();
