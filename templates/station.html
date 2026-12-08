@@ -73,7 +73,9 @@
       <input id="wsuser" class="form-control form-control-sm" style="width:14rem" placeholder="Benutzer" autocomplete="off">
       <input id="wspass" type="password" class="form-control form-control-sm" style="width:14rem" placeholder="Passwort" autocomplete="new-password">
       <button class="btn btn-sm btn-primary" onclick="saveCred()">Speichern</button>
+      <button class="btn btn-sm btn-outline-primary" onclick="testCred()">Zugang prüfen</button>
       <button class="btn btn-sm btn-outline-secondary" id="credclear" onclick="clearCred()">Eigenen Zugang löschen</button>
+      <span id="credtest" class="small fw-semibold"></span>
     </div>
   </div>
 
@@ -145,6 +147,15 @@ function setField(p, key, value) {
   } catch (e) { /* private window: only kept until reload */ }
 }
 
+function standardName(p) {
+  const st = formState[p] || {}, vpn = st.vpn_ip || "";
+  const suffix = vpn.split(".").slice(2).join(".");
+  if (!st.client_id || !st.client_name) { alert("Erst Kunden-Nr. und Kundenname eintragen."); return; }
+  setField(p, "name", `${suffix ? suffix + " " : ""}${st.client_id} - ${st.client_name}`);
+  if (document.activeElement) document.activeElement.blur();   // re-render skips a focused card
+  refresh();
+}
+
 function prefill(p, gw, known) {
   // New gateway on the port -> reset the form and take what the database knows.
   const eui = gw.host ? (gw.eui || "?") : null;
@@ -189,7 +200,7 @@ function facts(gw, known) {
   if (rec) {
     rows.push(["Name", rec.name], ["VPN-IP", rec.vpn_ip],
               ["ICCID", rec.iccid], ["SIM", rec.sim_vendor_name || rec.sim_vendor_id],
-              ["Kunde", [rec.client_id, rec.client_name].filter(Boolean).join(" - ")], ["DB-Status", rec.status]);
+              ["Kunde", [rec.client_id, rec.client_name].filter(Boolean).join(" - ")]);
   } else {
     const dev = gw.device || {};
     if (dev.vpn_ip) rows.push(["VPN-IP (am Gerät)", dev.vpn_ip]);
@@ -224,6 +235,8 @@ function portCard(row) {
   return `<div class="block port ${running ? "busy" : ""}">${head}
     ${facts(gw, known)}
     <div class="form-grid mb-2">${FIELDS.map(f => input(p, ...f)).join("")}</div>
+    <button class="btn btn-sm btn-outline-secondary mb-2" type="button" onclick="standardName(${p})"
+      title="Setzt den Namen nach unserem Muster: <VPN-Endung> <Kunden-Nr.> - <Kundenname>">Standardname setzen</button>
     <label class="small d-block mb-2"><input type="checkbox" class="form-check-input me-1" ${st.new ? "checked" : ""}
       onchange="(formState[${p}] ||= {}).new = this.checked">neues Gateway (VPN-IP aus dem Pool)</label>
     <div class="d-flex gap-1">
@@ -324,8 +337,18 @@ function showCred(c) {
   document.getElementById("credstatus").innerHTML = t;
   document.getElementById("credclear").classList.toggle("d-none", c.source !== "station");
 }
+async function testCred() {
+  const out = document.getElementById("credtest");
+  out.className = "small fw-semibold text-muted"; out.textContent = "prüfe Anmeldung am Webservice …";
+  try {
+    const d = (await (await fetch("/api/station/credentials/test", {method: "POST"})).json()).data;
+    out.className = "small fw-semibold " + (d.ok ? "text-success" : d.ok === false ? "text-danger" : "text-muted");
+    out.textContent = (d.ok ? "✓ " : d.ok === false ? "✗ " : "") + d.detail;
+    if (d.ok === false) document.getElementById("wsuser").focus();
+  } catch (e) { out.className = "small fw-semibold text-danger"; out.textContent = "Prüfung fehlgeschlagen: " + e.message; }
+}
 async function loadCred() {
-  try { showCred((await (await fetch("/api/station/credentials")).json()).data); } catch (e) {}
+  try { showCred((await (await fetch("/api/station/credentials")).json()).data); testCred(); } catch (e) {}
 }
 async function saveCred() {
   const u = document.getElementById("wsuser"), pw = document.getElementById("wspass");
@@ -333,7 +356,7 @@ async function saveCred() {
     body: JSON.stringify({webservice_user: u.value, webservice_password: pw.value})});
   const body = await r.json();
   if (!r.ok) { alert((body.error && body.error.message) || "Fehler"); return; }
-  pw.value = ""; showCred(body.data);
+  pw.value = ""; showCred(body.data); testCred();
 }
 async function clearCred() {
   if (!confirm("Eigenen Webservice-Zugang löschen? Danach gilt wieder der Standard.")) return;

@@ -62,6 +62,16 @@ def station_credentials_save():
     return ok(creds.status())
 
 
+@bp.route("/api/station/credentials/test", methods=["POST"])
+def station_credentials_test():
+    from services.setup.factory import build_webservice
+    ws = build_webservice()
+    if not hasattr(ws, "check_login"):
+        return ok({"ok": None, "detail": "Pruefung nur fuer webservice(ws1)"})
+    good, detail = ws.check_login()
+    return ok({"ok": good, "detail": detail})
+
+
 @bp.route("/api/station/credentials", methods=["DELETE"])
 def station_credentials_clear():
     creds.clear()

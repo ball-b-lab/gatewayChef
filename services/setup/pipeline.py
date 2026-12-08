@@ -75,6 +75,12 @@ class Pipeline:
             missing = reg.missing_config()
             r.checks.append((f"{reg.name} konfiguriert", True if not missing else None,
                              "ok" if not missing else "fehlt: " + ", ".join(missing) + " (Schritt wird uebersprungen)"))
+            if not missing and hasattr(reg, "check_login"):
+                ok_login, why = reg.check_login()
+                r.checks.append((f"{reg.name} Anmeldung", ok_login, why + ("" if ok_login else
+                                 " - auf der Station unter Webservice-Zugang eintragen und pruefen")))
+                if not ok_login and apply:
+                    r.status = FAIL
         try:
             self.inventory.get("0.0.0.0")
             r.checks.append((f"{self.inventory.name} erreichbar", True, "ok"))
@@ -190,9 +196,11 @@ class Pipeline:
         key_src = "Cloud" if gw.server_public_key else (".env" if self.vpn_server_public_key else None)
         r.checks.append(("VPN-Server-Key", bool(key_src) or None, f"aus {key_src}" if key_src else "fehlt (Cloud: VPN_SERVER_PUBLIC_KEY setzen)"))
         gw.serial_number = gw.serial_number or record.get("serial_number")
-        gw.name = gw.name or record.get("gateway_name")
+        if not gw.client_id:   # with a customer given, an empty name means: our standard name (below)
+            gw.name = gw.name or record.get("gateway_name")
         gw.sim_iccid = gw.sim_iccid or record.get("sim_iccid")
-        gw.sim_id = gw.sim_id or record.get("sim_id")
+        # new ICCIDs have no public SIM id: the card's database id stands in (as in the old tool)
+        gw.sim_id = gw.sim_id or record.get("sim_id") or record.get("sim_card_id")
         gw.sim_vendor_id = gw.sim_vendor_id or record.get("sim_vendor_id")
         if gw.sim_vendor_id not in (None, "") and not str(gw.sim_vendor_id).strip().isdigit():
             r.checks.append(("SIM-Anbieter", False, f"'{gw.sim_vendor_id}' ist keine Anbieter-Nummer: in der Liste auswaehlen"))
@@ -253,7 +261,7 @@ class Pipeline:
             r.status = WOULD_CHANGE
             return r
         result = self.inventory.save(gw) or {}
-        gw.sim_id = gw.sim_id or result.get("sim_id")
+        gw.sim_id = gw.sim_id or result.get("sim_id") or result.get("sim_card_id")
         r.status, r.detail = CHANGED, "gateway_inventory aktualisiert (IN_PROGRESS)"
         return r
 
