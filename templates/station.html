@@ -147,6 +147,26 @@ function setField(p, key, value) {
   } catch (e) { /* private window: only kept until reload */ }
 }
 
+const clientQuery = {}, clientHits = {}, clientHitsMsg = {};
+async function searchClient(p) {
+  const q = (clientQuery[p] || "").trim();
+  if (q.length < 3) { alert("Mindestens 3 Zeichen vom Kundennamen eingeben."); return; }
+  clientHits[p] = []; clientHitsMsg[p] = "suche …";
+  if (document.activeElement) document.activeElement.blur(); refresh();
+  try {
+    const j = await (await fetch("/api/station/clients?q=" + encodeURIComponent(q))).json();
+    clientHits[p] = j.ok ? j.data : []; clientHitsMsg[p] = j.ok ? "" : (j.error && j.error.message) || "Fehler";
+  } catch (e) { clientHits[p] = []; clientHitsMsg[p] = e.message; }
+  refresh();
+}
+function pickClient(p, i) {
+  // the webservice's own client number: the old tool uses exactly this one
+  const c = clientHits[p][i];
+  setField(p, "client_id", c.id); setField(p, "client_name", c.name);
+  clientHits[p] = null;
+  standardName(p);
+}
+
 function standardName(p) {
   const st = formState[p] || {}, vpn = st.vpn_ip || "";
   const suffix = vpn.split(".").slice(2).join(".");
@@ -234,6 +254,15 @@ function portCard(row) {
   const dis = running ? "disabled" : "";
   return `<div class="block port ${running ? "busy" : ""}">${head}
     ${facts(gw, known)}
+    <div class="d-flex gap-2 mb-2 align-items-center">
+      <input class="form-control form-control-sm" style="max-width:18rem" placeholder="Kunde im Webservice suchen (Name)"
+        value="${esc(clientQuery[p] || "")}" oninput="clientQuery[${p}] = this.value"
+        onkeydown="if (event.key === 'Enter') searchClient(${p})">
+      <button class="btn btn-sm btn-outline-primary" type="button" onclick="searchClient(${p})">Kunde suchen</button>
+    </div>
+    ${clientHits[p] ? `<div class="list-group mb-2 small">${clientHits[p].length ? clientHits[p].map((c, i) =>
+      `<button type="button" class="list-group-item list-group-item-action py-1" onclick="pickClient(${p}, ${i})">${esc(c.name)} <span class="text-muted">(${esc(c.id)})</span></button>`).join("")
+      : `<div class="list-group-item py-1 text-muted">${esc(clientHitsMsg[p] || "nichts gefunden")}</div>`}</div>` : ""}
     <div class="form-grid mb-2">${FIELDS.map(f => input(p, ...f)).join("")}</div>
     <button class="btn btn-sm btn-outline-secondary mb-2" type="button" onclick="standardName(${p})"
       title="Setzt den Namen nach unserem Muster: <VPN-Endung> <Kunden-Nr.> - <Kundenname>">Standardname setzen</button>
