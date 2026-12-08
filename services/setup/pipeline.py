@@ -100,8 +100,8 @@ class Pipeline:
             except Exception as e:  # noqa: BLE001
                 exc = e
             web = gateway_lan.web_answers(self.host, http=self.http)
-            if web and "502" not in str(exc) and "503" not in str(exc):
-                break   # web UI up, our flow just not installed yet
+            if web:
+                break   # web UI up: Node-RED off / our flow not installed yet (factory gateways answer 502 there)
             # right after a firmware reboot nginx/Node-RED answer 502/503 or nothing for a while
             if attempt < self.START_RETRIES - 1:
                 self.say(f"Gateway startet noch ({str(exc)[:40]}) ... warte 15 s ({attempt + 1}/{self.START_RETRIES})")
@@ -297,11 +297,20 @@ class Pipeline:
                 try:
                     self.client.change_password(self.password, self.target_password)
                 except gc.GatewayConfigError as exc:
-                    # no answer in time: the change may still have gone through, our login decides
-                    if "nicht erreichbar" not in str(exc):
+                    # no answer in time or 502/503 while its web service restarts: our login decides
+                    if not any(t in str(exc) for t in ("nicht erreichbar", "HTTP 502", "HTTP 503")):
                         raise
-                    self.sleep(5)
-                self.client.login(self.user, self.target_password)
+                    self.say(f"Gateway startet Weboberflaeche neu ({str(exc)[-40:]}), pruefe Anmeldung ...")
+                    self.sleep(15)
+                try:
+                    self.client.login(self.user, self.target_password)
+                except gc.GatewayConfigError:
+                    # change did not go through: once more with the factory password
+                    self.sleep(15)
+                    self.client.login(self.user, self.password)
+                    self.client.change_password(self.password, self.target_password)
+                    self.sleep(10)
+                    self.client.login(self.user, self.target_password)
                 self.password = self.target_password
                 r.checks.append(("Admin-Passwort", True, "auf unser Passwort gesetzt"))
         dv = self._device_vars(gw)
