@@ -85,9 +85,11 @@ def web_answers(host, http=requests, timeout=2):
 
 
 def gateway_passwords():
-    """Our admin password first, then the factory one (new gateways still have it)."""
+    """Our admin password first, then the factory one (new gateways still have it), then older
+    admin passwords of gateways already in the field (GATEWAY_OLD_PASSWORD_1, _2, ...)."""
     out = []
-    for pw in (os.getenv("GATEWAY_PASSWORD", ""), os.getenv("GATEWAY_FACTORY_PASSWORD", "password")):
+    old = [os.getenv(f"GATEWAY_OLD_PASSWORD_{i}", "") for i in range(1, 10)]
+    for pw in (os.getenv("GATEWAY_PASSWORD", ""), os.getenv("GATEWAY_FACTORY_PASSWORD", "password"), *old):
         if pw and pw not in out:
             out.append(pw)
     return out

@@ -128,7 +128,7 @@ class Pipeline:
                 self.client.login(self.user, pw)
                 self.client.get("yruo_wifi", "yruo_wifi")   # also fills firmware/model
                 self.password = pw   # Node-RED on the gateway uses the same login
-                r.checks.append(("Gateway-Login", True, self.user + (" (Werkspasswort)" if pw != passwords[0] else "")))
+                r.checks.append(("Gateway-Login", True, self.user + ("" if pw == passwords[0] else " (Werkspasswort)" if pw == os.getenv("GATEWAY_FACTORY_PASSWORD", "password") else " (altes Passwort, wird ersetzt)")))
                 last_err = None
                 break
             except gc.GatewayConfigError as exc:
