@@ -36,6 +36,12 @@ class NewGatewayDetectTest(unittest.TestCase):
         with mock.patch.dict("os.environ", {"GATEWAY_PASSWORD": "ours", "GATEWAY_FACTORY_PASSWORD": "password"}):
             self.assertEqual(gateway_lan.gateway_passwords(), ["ours", "password"])
 
+    def test_passwords_then_old_ones(self):
+        env = {"GATEWAY_PASSWORD": "ours", "GATEWAY_FACTORY_PASSWORD": "password",
+               "GATEWAY_OLD_PASSWORD_1": "alt1", "GATEWAY_OLD_PASSWORD_2": "alt2"}
+        with mock.patch.dict("os.environ", env):
+            self.assertEqual(gateway_lan.gateway_passwords(), ["ours", "password", "alt1", "alt2"])
+
     def test_cgi_identity_reads_eui(self):
         from services import gateway_config as gc
 
