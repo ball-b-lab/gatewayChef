@@ -142,7 +142,7 @@ function setField(p, key, value) {
   st[key] = value;
   if (!st._eui || st._eui === "?") return;
   try {
-    const keep = {}; ["client_id", "client_name", "sim_vendor_id", "iccid", "name", "new"].forEach(k => { if (k in st) keep[k] = st[k]; });
+    const keep = {}; ["client_id", "client_name", "sim_vendor_id", "iccid", "name", "new", "vpn_ip"].forEach(k => { if (k in st) keep[k] = st[k]; });
     localStorage.setItem(FORM_KEY(st._eui), JSON.stringify(keep));
   } catch (e) { /* private window: only kept until reload */ }
 }

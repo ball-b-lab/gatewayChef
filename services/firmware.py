@@ -114,7 +114,19 @@ def session_id(client):
     raise FirmwareError("Keine Web-Session-ID nach dem Login gefunden")
 
 
-def upload(client, host, image, timeout=1800, http=None):
+def upload(client, host, image, timeout=1800, http=None, retries=3, wait=30, sleep=time.sleep):
+    """Upload the image; a quick 502/503 (web service still starting, e.g. right after a factory
+    reset) is retried after a pause instead of failing the whole setup."""
+    for attempt in range(retries + 1):
+        try:
+            return _upload_once(client, host, image, timeout, http)
+        except FirmwareError as exc:
+            if attempt >= retries or not any(f"HTTP {c}" in str(exc) for c in (502, 503)):
+                raise
+            sleep(wait)
+
+
+def _upload_once(client, host, image, timeout, http):
     http = http or client.session
     ftype, ffile = upload_form()
     t0 = time.monotonic()
